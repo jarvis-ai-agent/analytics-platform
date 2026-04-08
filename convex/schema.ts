@@ -32,7 +32,6 @@ export default defineSchema({
     props: v.optional(v.any()),
   })
     .index('by_domain', ['domain'])
-    .index('by_domain_time', ['domain'])
     .index('by_visitor', ['visitorId'])
     .index('by_session', ['sessionId']),
 })

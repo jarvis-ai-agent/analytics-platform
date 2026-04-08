@@ -34,7 +34,7 @@ export const overview = query({
   handler: async (ctx, { domain, daysBack }) => {
     const since = Date.now() - daysBack * 86400 * 1000
     const events = await ctx.db.query('events')
-      .withIndex('by_domain_time', q => q.eq('domain', domain).gte('_creationTime', since))
+      .withIndex('by_domain', q => q.eq('domain', domain).gte('_creationTime', since))
       .collect()
     const pvEvents = events.filter(e => e.eventType === 'pageview')
     const visitors = new Set(events.map(e => e.visitorId)).size
@@ -57,7 +57,7 @@ export const timeseries = query({
   handler: async (ctx, { domain, daysBack }) => {
     const since = Date.now() - daysBack * 86400 * 1000
     const events = await ctx.db.query('events')
-      .withIndex('by_domain_time', q => q.eq('domain', domain).gte('_creationTime', since))
+      .withIndex('by_domain', q => q.eq('domain', domain).gte('_creationTime', since))
       .filter(q => q.eq(q.field('eventType'), 'pageview'))
       .collect()
     const byDay: Record<string, { visitors: Set<string>; pageviews: number }> = {}
@@ -77,7 +77,7 @@ export const pages = query({
   handler: async (ctx, { domain, daysBack }) => {
     const since = Date.now() - daysBack * 86400 * 1000
     const events = await ctx.db.query('events')
-      .withIndex('by_domain_time', q => q.eq('domain', domain).gte('_creationTime', since))
+      .withIndex('by_domain', q => q.eq('domain', domain).gte('_creationTime', since))
       .filter(q => q.eq(q.field('eventType'), 'pageview'))
       .collect()
     const pmap: Record<string, { visitors: Set<string>; pageviews: number }> = {}
@@ -97,7 +97,7 @@ export const sources = query({
   handler: async (ctx, { domain, daysBack }) => {
     const since = Date.now() - daysBack * 86400 * 1000
     const events = await ctx.db.query('events')
-      .withIndex('by_domain_time', q => q.eq('domain', domain).gte('_creationTime', since))
+      .withIndex('by_domain', q => q.eq('domain', domain).gte('_creationTime', since))
       .collect()
     const srcs: Record<string, Set<string>> = {}
     const utms: Record<string, { visitors: Set<string>; medium: string; campaign: string }> = {}
@@ -122,7 +122,7 @@ export const locations = query({
   handler: async (ctx, { domain, daysBack }) => {
     const since = Date.now() - daysBack * 86400 * 1000
     const events = await ctx.db.query('events')
-      .withIndex('by_domain_time', q => q.eq('domain', domain).gte('_creationTime', since))
+      .withIndex('by_domain', q => q.eq('domain', domain).gte('_creationTime', since))
       .collect()
     const countries: Record<string, Set<string>> = {}
     const cities: Record<string, Set<string>> = {}
@@ -142,7 +142,7 @@ export const devices = query({
   handler: async (ctx, { domain, daysBack }) => {
     const since = Date.now() - daysBack * 86400 * 1000
     const events = await ctx.db.query('events')
-      .withIndex('by_domain_time', q => q.eq('domain', domain).gte('_creationTime', since))
+      .withIndex('by_domain', q => q.eq('domain', domain).gte('_creationTime', since))
       .collect()
     const count = (field: 'deviceType' | 'browser' | 'os') => {
       const m: Record<string, Set<string>> = {}
@@ -158,7 +158,7 @@ export const customEvents = query({
   handler: async (ctx, { domain, daysBack }) => {
     const since = Date.now() - daysBack * 86400 * 1000
     const events = await ctx.db.query('events')
-      .withIndex('by_domain_time', q => q.eq('domain', domain).gte('_creationTime', since))
+      .withIndex('by_domain', q => q.eq('domain', domain).gte('_creationTime', since))
       .filter(q => q.neq(q.field('eventType'), 'pageview'))
       .collect()
     const evts: Record<string, { count: number; visitors: Set<string> }> = {}
@@ -177,7 +177,7 @@ export const realtime = query({
   handler: async (ctx, { domain }) => {
     const since = Date.now() - 5 * 60 * 1000
     const events = await ctx.db.query('events')
-      .withIndex('by_domain_time', q => q.eq('domain', domain).gte('_creationTime', since))
+      .withIndex('by_domain', q => q.eq('domain', domain).gte('_creationTime', since))
       .collect()
     return { live: new Set(events.map(e => e.visitorId)).size }
   },
