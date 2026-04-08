@@ -1,53 +1,85 @@
-const BACKEND = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001'
-const ADMIN_KEY = import.meta.env.VITE_ADMIN_API_KEY || ''
+import { ConvexHttpClient } from 'convex/browser'
 
-async function req<T>(url: string, opts?: RequestInit): Promise<T> {
-  const res = await fetch(url, opts)
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }))
-    throw new Error(err.error || 'Request failed')
+const CONVEX_URL = import.meta.env.VITE_CONVEX_URL || ''
+const CONVEX_SITE_URL = import.meta.env.VITE_CONVEX_SITE_URL || ''
+
+// Lazy client
+let _client: ConvexHttpClient | null = null
+function getClient(): ConvexHttpClient {
+  if (!_client) {
+    if (!CONVEX_URL) {
+      throw new Error('VITE_CONVEX_URL not set. Run `npx convex dev` to get your deployment URL.')
+    }
+    _client = new ConvexHttpClient(CONVEX_URL)
   }
-  return res.json()
+  return _client
 }
 
 export interface Site {
-  id: string
+  _id: string
   domain: string
   name: string
   timezone: string
-  api_key: string
-  created_at: string
+  apiKey: string
+  _creationTime: number
+  // compat shim
+  created_at?: string
+  id?: string
 }
 
-export interface QueryOpts {
-  date_range?: string
-  from?: string
-  to?: string
+const DAYS_MAP: Record<string, number> = {
+  '1d': 1, '7d': 7, '30d': 30, '6mo': 180, '12mo': 365,
+}
+
+// Lazy import of generated API — will work after `npx convex dev` creates _generated/
+async function getApi() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (await import('../../convex/_generated/api')) as any
 }
 
 export const api = {
-  listSites: () => req<{ sites: Site[] }>(`${BACKEND}/api/sites`, {
-    headers: { 'X-API-Key': ADMIN_KEY }
-  }).then(r => r.sites),
+  listSites: async (): Promise<Site[]> => {
+    const { api: convexApi } = await getApi()
+    const sites = await getClient().query(convexApi.sites.list, {})
+    return sites.map((s: Site) => ({ ...s, id: s._id, created_at: new Date(s._creationTime).toISOString() }))
+  },
 
-  addSite: (domain: string, name: string, timezone: string) =>
-    req<Site>(`${BACKEND}/api/sites`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-API-Key': ADMIN_KEY },
-      body: JSON.stringify({ domain, name, timezone })
-    }),
+  addSite: async (domain: string, name: string, timezone: string): Promise<Site> => {
+    const { api: convexApi } = await getApi()
+    const id = await getClient().mutation(convexApi.sites.create, { domain, name, timezone })
+    const site = await getClient().query(convexApi.sites.getByDomain, { domain: domain.replace(/^https?:\/\//, '').replace(/^www\./, '') })
+    return { ...site, id, created_at: new Date(site._creationTime).toISOString() }
+  },
 
-  deleteSite: (domain: string) =>
-    fetch(`${BACKEND}/api/sites/${encodeURIComponent(domain)}`, {
-      method: 'DELETE', headers: { 'X-API-Key': ADMIN_KEY }
-    }),
+  deleteSite: async (domainOrId: string): Promise<void> => {
+    const { api: convexApi } = await getApi()
+    // Try by ID first
+    try {
+      await getClient().mutation(convexApi.sites.remove, { id: domainOrId })
+    } catch {
+      // fallback: look up by domain
+      const site = await getClient().query(convexApi.sites.getByDomain, { domain: domainOrId })
+      if (site) await getClient().mutation(convexApi.sites.remove, { id: site._id })
+    }
+  },
 
-  query: (siteId: string, metric: string, opts: QueryOpts = {}) =>
-    req<unknown>(`${BACKEND}/api/query`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ site_id: siteId, metric, ...opts })
-    }),
+  query: async (siteId: string, metric: string, opts: { date_range?: string } = {}): Promise<unknown> => {
+    const { api: convexApi } = await getApi()
+    const daysBack = DAYS_MAP[opts.date_range ?? '7d'] ?? 7
+    const args = { domain: siteId, daysBack }
 
-  backendUrl: () => BACKEND,
+    switch (metric) {
+      case 'overview': return getClient().query(convexApi.events.overview, args)
+      case 'timeseries': return getClient().query(convexApi.events.timeseries, args)
+      case 'pages': return getClient().query(convexApi.events.pages, args)
+      case 'sources': return getClient().query(convexApi.events.sources, args)
+      case 'locations': return getClient().query(convexApi.events.locations, args)
+      case 'devices': return getClient().query(convexApi.events.devices, args)
+      case 'events': return getClient().query(convexApi.events.customEvents, args)
+      case 'realtime': return getClient().query(convexApi.events.realtime, { domain: siteId })
+      default: throw new Error(`Unknown metric: ${metric}`)
+    }
+  },
+
+  backendUrl: () => CONVEX_SITE_URL,
 }

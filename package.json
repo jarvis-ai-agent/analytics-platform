@@ -1,0 +1,26 @@
+{
+  "name": "analytics-platform",
+  "version": "1.0.0",
+  "description": "Self-hosted, privacy-first web analytics. Drop-in tracker script + beautiful dashboard.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jarvis-ai-agent/analytics-platform.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/jarvis-ai-agent/analytics-platform/issues"
+  },
+  "homepage": "https://github.com/jarvis-ai-agent/analytics-platform#readme",
+  "dependencies": {
+    "convex": "^1.34.1",
+    "geoip-lite": "^2.0.1",
+    "ua-parser-js": "^2.0.9"
+  }
+}
